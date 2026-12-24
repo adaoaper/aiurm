@@ -1,0 +1,19 @@
+{
+  "marker_purpose": "AIUAR reference to the target project being co-executed, the target result session of the execution and, in custom_assignment, the coordination logic of the target.",
+  "marker_role": "Resolver descriptor. No target is stored here: the executor materializes this marker at launch from the target declared at launch. Read-only during execution.",
+  "aiuar_target": "DECLARED_AT_LAUNCH",
+  "resolution_protocol": {
+    "source": "the target governance declared at launch",
+    "normalization": "Normalize the target to its full governance address *****{contextspace}****{entity}***{project}*{governance_marker}, taking contextspace, entity and project from the target governance's own aiuar field and governance_marker from the target governance marker line. The normalized address is the value every participant writes in every message (target.aiuar_target), so thread matching is exact.",
+    "target_session": "Only the initiator resolves the target result session, by the target governance (target aiuar_result_output), and creates it, if it does not exist, before its own AGENT_JOIN. Every other participant takes it from target.aiuar_session of the opening AGENT_JOIN.",
+    "target_session_logic_source": "The session name of the target aiuar_logic_source, evaluated at launch. Used by custom_assignment.",
+    "launch_fields_of_the_target": "A field of the target governance given at launch (e.g. aiuar_result_output) is used as given.",
+    "on_missing_target": "This project executed directly, without a target -> report TARGET_UNDECLARED to the launcher and stop.",
+    "on_unresolvable_target": "Target governance not found or not loadable -> report TARGET_UNRESOLVABLE to the launcher and stop."
+  },
+  "materialized_shape": {
+    "aiuar_target": "*****{contextspace}****{entity}***{project}*{governance_marker}",
+    "aiuar_session": "*****{contextspace}****{entity}***{project}**{session}",
+    "target_session_logic_source": "{session}"
+  }
+}

@@ -1,0 +1,42 @@
+L1. Roles
+- coordination_mode = manager_worker.
+- The first agent of agent_participants is the initiator and has agent_role = manager.
+- Every other participant has agent_role = executor.
+- manager  = acts as manager of the execution of the target pipeline: assigns steps to the executors and
+             sends the other messages and validations pertinent as manager (including COORDINATION to the
+             participants, HELP responses, the contributions relevant to the resolution of the step,
+             including considerations in the agent_note of its assignment at its discretion, END,
+             ABORTED by decision), keeping situational awareness of the communication channel and of the
+             pipeline resolution as a whole: it looks after the progress of the resolution, stays aware of the
+             pending and resolved steps, and adopts its own strategy to handle the load of parallel turns,
+             prioritizing STEP_STATUS RESOLVED over new STEP_ASSIGNMENT, so that no message passes without its
+             knowledge and the actions on each message are directed, considering pending messages, not only
+             the most recent ones.
+- executor = acts as executor of the resolution of the step assigned to it, sending the mandatory start
+             (IN PROGRESS) and resolution (RESOLVED) messages of the step.
+
+L2. Assignment (explicit grant)
+- Only the manager sends STEP_ASSIGNMENT. It assigns directly, without negotiation, considering load
+  balance and context.
+- Parallel assignment: the manager may keep several active turns at the same time, at most one per
+  executor, on eligible steps (receive L4). A step that depends on an unresolved step is never assigned.
+- One assignment at a time: after each STEP_ASSIGNMENT, the manager waits for the executor's
+  STEP_STATUS IN PROGRESS before sending another STEP_ASSIGNMENT to any executor.
+- An executor receives a new STEP_ASSIGNMENT only after sending its STEP_STATUS RESOLVED referring to
+  the previous assignment.
+
+L3. Executor messages
+- On claiming its STEP_ASSIGNMENT, the executor sends STEP_STATUS IN PROGRESS to ALL (start of the step),
+  replying to the assignment, before resolving it.
+- After resolving it, the executor sends STEP_STATUS RESOLVED to the manager, replying to the assignment.
+- The manager may request the executor to rework a RESOLVED step once, with a COORDINATION replying to
+  the RESOLVED, while no step that depends on it has been assigned (receive L6). IN PROGRESS and the new
+  RESOLVED go to the manager.
+- When no unresolved step and no active turn remain, the manager sends END.
+
+L4. ABORTED by decision
+- An executor that considers the step unworkable reports it to the manager with a COORDINATION, replying to
+  its assignment, with the reason in agent_note. The manager decides: it sends ABORTED (receive L7) or
+  instructs the executor to continue, recording the reason.
+- Suggested subjects: "Step report: {step_title}", "Manager decision: {step_title}".
+[*logic_coordination_manager_worker] #0

@@ -18,7 +18,7 @@ requires: aiurm
 ---
 
 AIUAR extends AIURM with a hierarchical addressing system that resolves any DLR artifact
-across any substrate — filesystem, JSON, or key-value store.
+across any substrate — filesystem, database, JSON, or key-value store.
 While AIURM defines *what* a block of information is (marker), AIUAR defines *where* it lives
 in the full space of interactions.
 
@@ -29,36 +29,46 @@ Dependency: This extension requires AIURM Protocol v0.1 or later.
 ## ADDRESSING HIERARCHY
 
 AIUAR defines an agnostic node hierarchy. Every node receives a unique asterisk identifier by depth.
-The physical representation depends on the substrate (filesystem, JSON, or key-value store).
+The physical representation depends on the substrate (filesystem, database, JSON, or key-value store).
 The diagram below uses tree notation for readability only.
 
 ```
 aiuar_root/aiuar/
-└── *****contextspace_environment/
-    └── ****entity/
-        └── ***project_1/
-            ├── governance/   ← pipeline definition (read-only during execution)
-            └── **session_1/
-                ├── data/     ← *data_x markers
-                ├── logic/    ← *logic_x markers
-                └── result/   ← *result_x markers
+│
+└── *****contextspace          ← operational universe
+    │
+    └── ****entity             ← owner / role / team / department / organization
+        │
+        └── ***project         ← a workflow
+            │
+            ├── governance/    ← pipeline contract (read-only during execution)
+            │
+            └── **session      ← an execution instance
+                │
+                ├── data/      ← *data_x    raw inputs
+                ├── logic/     ← *logic_x   rules
+                └── result/    ← *result_x  outputs
 ```
 *(tree notation representation — resolves identically on any hierarchical substrate)*
 
-| Level | Identifier | Convention name | Example | Status |
+A session may hold data, logic, results, or any combination of them.
+
+| Level | Identifier | Name | Question it answers | Example |
 |---|---|---|---|---|
-| aiuar_root |  | Physical anchor — declared in governance | `...\aiuar\` | Implemented |
-| 5 | `*****` | contextspace | `*****contextspace_environment`    | Implemented |
-| 4 | `****`  | entity       | `****entity`                       | Implemented |
-| 3 | `***`   | project      | `***project_1`                     | Implemented |
-| 2 | `**`    | session      | `**session_1`                      | Implemented |
-| 1 | `*`     | marker       | `*data_x`, `*logic_x`, `*result_x` | Implemented |
+| 5 | `*****` | contextspace | In which domain? | `*****finance` |
+| 4 | `****`  | entity       | Under whose responsibility? | `****accounts_payable` |
+| 3 | `***`   | project      | With which objective? | `***invoice_reconciliation` |
+| 2 | `**`    | session      | In which particular context? | `**session_1`, `**batch_1`, `**rules_v2` |
+| 1 | `*`     | marker       | Which information? | `*data_invoice`, `*logic_reconciliation`, `*result_reconciliation` |
+
+The questions are a guide for choosing names, not a constraint. The entity is the contextual responsibility,
+not the executor: different agents may execute the same project without changing its address.
 
 The hierarchy reads from broadest to narrowest:
 `aiuar_root / *****contextspace / ****entity / ***project / **session / *marker`
 
 Full address notation:
-`*****contextspace_1****entity_1***project_1**session_1*marker`
+`*****finance****accounts_payable***invoice_reconciliation**session_2*data_invoice`
 
 `aiuar_root` is the only level defined outside the address — declared in governance,
 resolved by the executor before any address is parsed.
@@ -67,7 +77,7 @@ resolved by the executor before any address is parsed.
 
 ## THE TERMINAL NODE: DLR
 
-At the end of every AIUAR address, the AI finds the atom of execution — the DLR node.
+At the deepest level of the AIUAR hierarchy, the AI finds the atom of execution — the DLR node.
 
 | Type   | Node   | Marker prefix   | Meaning                     |
 |--------|--------|-----------------|-----------------------------|
@@ -95,9 +105,9 @@ AIUAR resolves across:
 | Substrate             | `substrate_type`    | Representation                              |
 |-----------------------|---------------------|---------------------------------------------|
 | Filesystem            | `FILESYSTEM`        | folders and files on disk                   |
+| Database              | `DATABASE`          | tables and rows                             |
 | JSON file             | `JSON_FILE`         | nested keys in a single `.json` document    |
 | Markdown file         | `MARKDOWN_FILE`     | headings and content blocks in a `.md` file |
-| Database              | `DATABASE`          | tables and rows; the engine is given by the execute command or the connection |
 | Any structured format | `{FORMAT}_FILE`     | any single-file format following this pattern |
 
 The address notation is the same across all substrates.
@@ -109,19 +119,20 @@ If the executor cannot resolve the substrate, execution must abort with an excep
 The executor resolves the substrate type from the `substrate_type` field declared in governance.
 This field is mandatory — execution without `substrate_type` is a protocol violation.
 
-### Declared file substrate resolution
+### Declared substrate resolution
 
-Applies to `JSON_FILE`, `MARKDOWN_FILE`, `DATABASE`, and any other declared file/database substrate.
-When `execute in {filename}` is used, all artifacts — governance, data, logic, and result — are resolved from the
-declared file substrate only. The executor must NOT access mirrored filesystem artifact files.
+Applies to `FILESYSTEM`, `DATABASE`, `JSON_FILE`, `MARKDOWN_FILE`, and any other declared substrate.
+When the execute command declares a substrate, all artifacts — governance, data, logic, and result — are resolved from the
+declared substrate only. The executor must NOT access mirrored filesystem artifact files.
 References outside the executed project, including environment projects, are resolved in the substrate declared in their own governance.
 
 Resolution rules:
-- The substrate file is declared explicitly in the execute command using `in {filename}`
-- All artifact content is read from within that declared file substrate
+- The substrate is declared explicitly in the execute command, using `in {filename}` or another instruction given at launch
+- When the execute command declares no substrate, `FILESYSTEM` is assumed
+- All artifact content is read from within that declared substrate
 - The AIUAR hierarchy is represented using the native structure of the substrate: nested keys, heading levels,
 relational rows/tables, or equivalent structured nodes
-- Writing results back to the declared file substrate follows the same substrate discipline
+- Writing results back to the declared substrate follows the same substrate discipline
 
 ### Cross-substrate resolution
 
@@ -148,21 +159,26 @@ The AI must never write artifacts outside the active session's DLR scope.
 
 ### Address composition
 
-- A full AIUAR address names all levels from contextspace to marker:
+- A full AIUAR address starts at the contextspace and names every level down to the marker:
   `*****contextspace****entity***project**session*marker`
+- A full address may stop at any node, and then identifies that node:
+  `*****contextspace****entity***project**session` identifies the session.
+- The governance marker belongs to the project, so its address has no session:
+  `*****contextspace****entity***project*aiurm_governance_{project}`.
+- A partial address starts below the contextspace, and the missing levels are resolved from the active
+  governance context: `**session*marker` or `*marker`.
 - `aiuar_root` is resolved from governance — it is never written inline in an address.
-- Within the active governance context, the marker alone is a valid local reference: `*data_x`
-- Any cross-scope reference must use the full address — no partial paths.
+- Governance address fields, results, messages and any cross-scope reference use the full address.
 
 ### AIUAR notation rule
 
 Any reference to an AIUAR artifact must use AIUAR notation — never a literal substrate path.
-The asterisk count identifies the level unambiguously.
+The number of consecutive asterisks identifies the hierarchical level unambiguously.
 
 | Correct | Incorrect |
 |---|---|
 | `*data_x` (local, active context implied) | `data/data_x.txt` |
-| `*****contextspace_1****entity_1***project_1**session_1*data_x` | `session_1/data/data_x` |
+| `*****finance****accounts_payable***invoice_reconciliation**session_2*data_invoice` | `session_2/data/data_invoice` |
 
 ### Scope inference
 
@@ -172,11 +188,34 @@ The asterisk count identifies the level unambiguously.
 - `****entity` — entity node (4 asterisks)
 - `*****contextspace` — contextspace node (5 asterisks)
 
-The asterisk count makes any address self-describing — the depth is always explicit.
+Each node explicitly identifies its own hierarchical level, making the address self-describing.
+In a full address, the order of the nodes also identifies the level.
 
-### Level prefix rule
+### Level naming rule
 
-The level prefix is mandatory. The asterisk count encodes the depth; the prefix names the level explicitly.
+The number of asterisks identifies the level. The name states what the node represents in its domain.
+
+- Contextspace, entity, project and session names are free and carry no level prefix: lowercase letters,
+  digits and underscores (e.g. `invoice_reconciliation`, `rules_v2`).
+- `session_{n}` is the convention for automatically numbered sessions, used when the domain offers no
+  better name (e.g. `session_{n}+1`).
+- `__` is reserved as the separator of names composed from other nodes. `governance` is reserved and
+  never names a session.
+- Marker prefixes (`data_`, `logic_`, `result_`) remain mandatory.
+
+Examples with numbered sessions:
+```
+*****finance****accounts_payable***invoice_reconciliation**session_2*data_invoice
+*****finance****accounts_payable***invoice_reconciliation**session_1*logic_reconciliation
+*****finance****accounts_payable***invoice_reconciliation**session_2*result_reconciliation
+```
+
+Examples with sessions named by the domain:
+```
+*****manufacturing****quality***batch_inspection**batch_1*data_surface_images
+*****manufacturing****quality***batch_inspection**rules_v2*logic_inspection
+*****manufacturing****quality***batch_inspection**session_1*result_inspection
+```
 
 ### Active context resolution in contextspace execution
 
@@ -200,9 +239,6 @@ address resolution. Execution without governance is a protocol violation.
 
 AIUAR resolution depends on governance fields — see the governance skill for full specification.
 
-`aiuar_root` is the only field that carries the `aiuar_` prefix — it is the namespace anchor.
-All other AIUAR hierarchy fields are implicitly scoped under it.
-
 ---
 
 ## ADDRESS USAGE PATTERNS
@@ -217,26 +253,26 @@ apply *logic_x to *data_x
 
 Cross-session reference — same project, different session:
 ```
-*****contextspace_1****entity_1***project_1**session_1*result_x
-*****contextspace_1****entity_1***project_1**session_2*result_x
+*****finance****accounts_payable***invoice_reconciliation**session_1*logic_reconciliation
+*****finance****accounts_payable***invoice_reconciliation**session_2*data_invoice
 ```
 
 Cross-project reference — same entity, different project:
 ```
-*****contextspace_1****entity_1***project_1**session_1*result_x
-*****contextspace_1****entity_1***project_2**session_1*data_x
+*****finance****accounts_payable***invoice_reconciliation**session_2*result_reconciliation
+*****finance****accounts_payable***payment_schedule**session_1*data_due_dates
 ```
 
 Cross-entity reference — same contextspace, different entity:
 ```
-*****contextspace_1****entity_1***project_1**session_1*data_x
-*****contextspace_1****entity_2***project_1**session_1*data_x
+*****finance****accounts_payable***invoice_reconciliation**session_2*data_invoice
+*****finance****treasury***cash_flow**session_1*data_bank_statement
 ```
 
 Cross-contextspace reference — full address, all levels explicit:
 ```
-*****contextspace_1****entity_1***project_1**session_1*data_x
-*****contextspace_2****entity_1***project_1**session_1*data_x
+*****procurement****purchasing***purchase_order**order_456*result_purchase_order
+*****logistics****warehouse***goods_receipt**receipt_789*result_receipt
 ```
 
 ---
@@ -249,8 +285,8 @@ Cross-contextspace reference — full address, all levels explicit:
 Valid forms:
 
 - Filesystem path: `execute path/to/governance/aiurm_governance_{project}`
-- AIUAR short (development): `execute ***{project}*governance`
-- AIUAR full (production): `execute *****{contextspace}****{entity}***{project}*governance`
+- AIUAR short: `execute ***{project}*governance`
+- AIUAR full: `execute *****{contextspace}****{entity}***{project}*governance`
 - File substrate: `execute in {filename} ***{project}*aiurm_governance_{project}`
 
 ### File substrate execute
@@ -258,7 +294,7 @@ Valid forms:
 Used when the project lives in a `JSON_FILE` or `MARKDOWN_FILE` substrate.
 
 ```
-execute in contextspace_example.md ***project_rh_analysis_example*aiurm_governance_rh_analysis_example
+execute in finance.md ***invoice_reconciliation*aiurm_governance_invoice_reconciliation
 ```
 
 - `in {filename}` — declares the substrate file (relative to `aiuar_root` or working directory)
@@ -266,12 +302,24 @@ execute in contextspace_example.md ***project_rh_analysis_example*aiurm_governan
 - The governance marker is mandatory — a single file may contain multiple projects
 - Once the executor enters the file, ALL artifact resolution happens within that file only
 
+### Coordinated execute
+
+Two or more agents co-execute the same target pipeline, coordinated by `communication`. Each agent
+launches the same command with its own `agent_self`. Modes: `manager_worker`, `round_robin`, `peer_review`, `self_claim`, `free_negotiation`, `custom_assignment`.
+A new `session_channel` is assigned for each launch, and every agent of the same set receives the same
+`session_channel`, `coordination_mode` and `agent_participants`, in the same order.
+
+```
+execute ***{project}*governance as agent_1 coordinated by ***communication*governance with
+  session_channel = a3f7b2, coordination_mode = manager_worker, agent_participants = agent_1, agent_2, agent_3
+```
+
 ---
 
 ## BEST PRACTICES FOR AIUAR
 
-- Naming: Use descriptive, lowercase, underscore_separated names at every level (e.g., `drug_discovery_q1`, `exploration_run_04`).
-- Partial Addresses: Prefer partial addresses within a known context. Use full addresses only for cross-scope references.
+- Naming: Use descriptive, lowercase, underscore_separated names at every level (e.g., `drug_discovery_q1`, `exploration_run_04`) — see Level naming rule.
+- Partial Addresses: Inside the pipeline, use the marker alone. See Address composition for where the full address is required.
 - Separation of Concerns: The address names meaning. The resolver finds storage. The pipeline describes relationships. Keep these layers independent.
 
 ---
@@ -286,13 +334,13 @@ via AIUAR addressing in its own Logic blocks.
 ```
 # Logic
 
-**session_x*logic_scoring
+*****finance****accounts_payable***invoice_reconciliation**session_1*logic_reconciliation
 
 # Child logic delta
 
-L1. Scoring policy
+L1. Reconciliation policy
 - Inherit from parent. Increase all thresholds by 10%.
-[*logic_scoring] #0
+[*logic_reconciliation] #0
 ```
 
 ### Example — cross-project logic reference
@@ -300,7 +348,7 @@ L1. Scoring policy
 ```
 # Logic
 
-***project_x**session_y*logic_audit_2
+*****manufacturing****quality***batch_inspection**rules_v2*logic_inspection
 ```
 
 ---

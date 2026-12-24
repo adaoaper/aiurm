@@ -1,0 +1,7 @@
+D1. Execution code node schema
+origin_contextspace : contextspace of the origin project
+origin_entity       : entity of the origin project
+origin_project      : project name of the origin project
+origin_aiuar_result_output : full resolved AIUAR session address of the origin project's designated result destination
+execution_id        : execution_id of the origin project's run
+[*data_execution_code] #0

@@ -1,0 +1,29 @@
+﻿{
+  "policy_id": "CONSERVATIVE_V02",
+  "crypto_like_cap": 0.0,
+  "bonds_min": 0.55,
+  "liquid_min": 0.8,
+  "single_asset_max": 0.25,
+  "single_sector_max": 0.4,
+  "tech_exposure_cap": 0.15,
+  "destination_priority": [
+    "GOV_5Y",
+    "CORP_AA",
+    "GOV_2Y",
+    "CASH_USD"
+  ],
+  "funding_priority": [
+    "crypto_proxy",
+    "crypto",
+    "speculative_equity",
+    "growth_tech",
+    "innovation_etf",
+    "private_credit",
+    "tech_equity",
+    "real_estate",
+    "broad_equity"
+  ],
+  "rounding": "ROUND_2_DECIMALS"
+}
+[*data_conservative_policy] #0
+

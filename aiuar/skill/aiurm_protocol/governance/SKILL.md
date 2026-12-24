@@ -116,12 +116,12 @@ Rules:
 | Field | Description |
 |---|---|
 | `as_of` | Reference date of the governance definition |
-| `substrate_type` | Physical substrate where this governance lives. e.g. `FILESYSTEM`, `JSON_FILE`, `MARKDOWN_FILE` |
+| `substrate_type` | Physical substrate where this governance lives. e.g. `FILESYSTEM`, `DATABASE`, `JSON_FILE`, `MARKDOWN_FILE` |
 | `aiuar_root` | Physical anchor — resolved by the executor from the active working directory. Convention: `...\aiuar\` |
 | `aiuar` | Full AIUAR address of the active session in asterisk notation |
 | `aiuar_data_source` | Session address for data resolution. Default: `aiuar` |
 | `aiuar_logic_source` | Session address for logic resolution. Default: `aiuar` |
-| `aiuar_result_output` | Session address for result output. Default: `aiuar`. Can use `**session_{n}+1` to auto-increment session per execution run. |
+| `aiuar_result_output` | Session address for result output. Default: `aiuar`. Can use `*****contextspace****entity***project**session_{n}+1` to auto-increment session per execution run. |
 | `execution_id` | Random identifier generated per execution (e.g. `20260327_a3f7b2`). Forces fresh execution — an unknown `execution_id` in logs means the executor must run, not skip |
 
 `aiuar` encodes the complete address in a single field using AIUAR notation:
@@ -133,7 +133,7 @@ Example:
 ```
 aiuar_root     = ...\aiuar\
 substrate_type = FILESYSTEM
-aiuar          = *****contextspace_environment****tracker***project_audit**session_1
+aiuar          = *****environment****tracker***audit**session_1
 ```
 
 ### Optional fields (common)
@@ -148,6 +148,7 @@ aiuar          = *****contextspace_environment****tracker***project_audit**sessi
 | `audit_level` | e.g. `FULL`, `MINIMAL` |
 | `audit_policy` | e.g. `LOG_EACH_RESULT_STEP` |
 | `language_policy_default` | e.g. `EN`, `PT` |
+| `timezone_policy_default` | IANA time zone name, e.g. `UTC`, `America/Los_Angeles` — see Time rule |
 | `schema_mode` | e.g. `restrict`, `permissive` |
 | `aiurm_markers_location` | e.g. `IN_JSON_BODY`, `INLINE` |
 | `aiurm_custom_marker` | Marker format declaration |
@@ -177,7 +178,7 @@ resolution logic).
 | `aiurm_marker` | `"[*result_x]"` | Artifact identity — marker as defined in AIURM SKILL |
 | `aiuar_address` | full AIUAR address | Artifact location — enables cross-session reference |
 | `execution_id` | `execution_id` of the producing execution | Links the result to its audit, log, exception, and code records |
-| `created_at` | `YYYYMMDD_HHMMSS`, from the system clock | When the result was persisted |
+| `created_at` | RFC 3339, in `timezone_policy_default`, from the system clock | When the result was persisted |
 
 `output_result_format = JSON` + `aiurm_markers_location = IN_JSON_BODY`: `aiurm_marker` and
 `aiuar_address` are the first two fields of the JSON body, followed by `execution_id` and
@@ -188,7 +189,7 @@ resolution logic).
   "aiurm_marker": "[*result_x]",
   "aiuar_address": "*****contextspace****entity***project**session*result_x",
   "execution_id": "20260327_a3f7b2",
-  "created_at": "20260327_143012",
+  "created_at": "2026-03-27T14:30:12Z",
   ...
 }
 ```
@@ -198,6 +199,12 @@ Other formats, for example:
 - Text formats (`TEXT`, Markdown), with `aiurm_markers_location = INLINE`: the four fields are written in the text itself.
 - Formats with no place for them (CSV, images, binaries): a JSON descriptor next to the artifact, named after the Result marker, with the four fields and a reference to the file.
 
+### Time rule
+
+- Use the time zone declared by a logic or data artifact within that artifact's scope. Otherwise, use the project's `timezone_policy_default`, which defaults to UTC when omitted.
+- Interpret local date-times without an explicit zone or offset in the applicable time zone. A date-time with an explicit offset already identifies the instant. Preserve calendar dates as given.
+- Use RFC 3339 for timestamp fields in Results and protocol metadata unless the applicable schema specifies a different format.
+
 ### Operational concerns
 
 Audit, log, exception, and code artifacts are not stored inside the session.
@@ -206,17 +213,17 @@ The environment projects are addressed in governance:
 
 | Concern   | Governance field    | Handled by        |
 |-----------|---------------------|-------------------|
-| Audit     | `project_audit`     | project_audit     |
-| Log       | `project_log`       | project_log       |
-| Exception | `project_exception` | project_exception |
-| Code      | `project_code`      | project_code      |
+| Audit     | `project_audit`     | audit             |
+| Log       | `project_log`       | log               |
+| Exception | `project_exception` | exception         |
+| Code      | `project_code`      | code              |
 
 If an environment field is absent or empty, the executing agent handles
 the concern directly without external delegation.
 
 ### Environment fields (optional)
 
-Declare the AIUAR session addresses of the operational environment projects.
+Declare the AIUAR addresses of the operational environment projects, resolved via governance indirection.
 All values are relative to `aiuar_root`. If absent, the executing agent handles
 operational concerns directly without external delegation.
 
@@ -229,20 +236,15 @@ operational concerns directly without external delegation.
 
 ### Governance indirection rule
 
-When an environment field value ends with `*aiurm_governance_{project}`, the executor must:
-
-1. Locate the governance file of the referenced project
-2. Read its `aiuar` field to determine the active session
-3. Use that session as the write target
-
-This is late binding — the active session is resolved at runtime from the target project's governance, not hardcoded in the caller's governance. If the target project migrates to a new session, no caller governance needs to change.
+When an environment field references the governance of another project, the executor must execute that
+project according to its own governance contract.
 
 Example:
 ```
-project_audit     = *****contextspace_environment****tracker***project_audit*aiurm_governance_project_audit
-project_log       = *****contextspace_environment****tracker***project_log*aiurm_governance_project_log
-project_exception = *****contextspace_environment****tracker***project_exception*aiurm_governance_project_exception
-project_code      = *****contextspace_environment****tracker***project_code*aiurm_governance_project_code
+project_audit     = *****environment****tracker***audit*aiurm_governance_audit
+project_log       = *****environment****tracker***log*aiurm_governance_log
+project_exception = *****environment****tracker***exception*aiurm_governance_exception
+project_code      = *****environment****tracker***code*aiurm_governance_code
 ```
 
 ### Field extensibility
@@ -292,13 +294,15 @@ When `project_code` is declared, it designates the location where the AI must pl
 The AI MUST create a node named:
 
 ```
-result_code__{contextspace}__{project}__{execution_id}/
+result_code__{execution_id}/
 ```
 
-inside the active `project_code` session result path, whenever it needs to write such artifacts.
+inside the `project_code` output session of the origin project (one per result session of the project),
+whenever it needs to write such artifacts.
 
 Rules:
-- The AI follows the `project_code` governance declared by the calling project. That governance, or a resolution logic, may point by AIUAR address to specific, previously generated code.
+- The AI follows the `project_code` governance declared by the origin project.
+- Code from previous executions is reused only when referenced in the governance or in a Logic applied by the step.
 - The folder or node is created only when the AI has artifacts to store — if nothing was generated, no node is created.
 - The internal structure and naming of the node's contents are entirely free — the protocol does not prescribe them.
 - The AI MUST NOT create execution artifacts at `aiuar_root` or outside this node.
@@ -326,12 +330,15 @@ The governance block must end with its own marker, immediately before the closin
 
 *{data_marker_x}
 *{data_marker_y}
+*****{contextspace}****{entity}***{project}**{session}*{marker} as *{data_alias}
 ...
 
 ```
 
 Rules:
-- Lists only marker references — one per line, in `*marker` format (no brackets).
+- Lists only marker references — one per line, no brackets: `*marker`, resolved from `aiuar_data_source`, or the full AIUAR address when the artifact is elsewhere.
+- `as *{alias}` gives the marker a local name, used in the Apply block. The alias keeps the prefix of the section (`data_`). The source artifact keeps its own marker and is never copied or renamed.
+- A Result from another session or project, used as input, is declared here with its full address and an alias, e.g. `*****logistics****warehouse***goods_receipt**receipt_789*result_receipt as *data_result_receipt_789`.
 - No data content inline. Content lives in `{session}/data/`.
 - Optional subtypes may be used in Data markers, e.g. `data_param_...`, `data_table_...`, `data_profile_...`.
 - The intention suffix (`#0`) is strongly recommended for Data blocks.
@@ -352,7 +359,7 @@ Rules:
 ```
 
 Rules:
-- Lists only marker references — one per line, in `*marker` format (no brackets).
+- Lists only marker references — one per line, no brackets: `*marker`, resolved from `aiuar_logic_source`, or the full AIUAR address when the artifact is elsewhere. `as *{alias}` applies as in the Data section, with the `logic_` prefix.
 - No logic content inline. Content lives in `{session}/logic/`.
 - The intention suffix (`#0`) is strongly recommended for Logic blocks.
 
@@ -372,6 +379,7 @@ apply *{logic_marker} to *{data_marker_x} and *{data_marker_y}...
 
 Rules:
 - Every result step must have: a numbered title, an Apply block, and a marker assignment.
+- The Apply block uses only `*marker` — the declared marker or its alias, never the address.
 - The intention suffix (`#0`) is strongly discouraged for Result blocks.
 - The intention suffixes (`#1`, `#2`, `#3`) are strongly recommended, but not mandatory, for Result blocks.
 - A mode suffix (`INFERENCE`, `HYBRID`, `DETERMINISTIC`, `AUTO`) may follow the intention suffix on the marker line. It is optional and declares how that step must be resolved — see RESOLUTION MODE.
@@ -450,10 +458,10 @@ the process. When one of these fields is requested, the AI reports what it notic
 anomalies, deviations, inconsistencies, and other findings it considers relevant, and explains
 why they deserve attention.
 
-The AI takes into account where the field was requested, whether in the project being executed
-or in an audit, log, or exception project. It adapts what it reports and the level of detail
-to the purpose of the record, whether to inform those responsible, support an audit, help
-readers interpret logs and exceptions, or guide improvements and the evolution of the pipeline.
+The report takes into account where the field was requested: in the project being executed,
+the audit project, or the log project. The AI adapts what it reports and the level of detail
+to the purpose of that record, whether to inform those responsible, support an audit, or guide
+improvements and the evolution of the pipeline.
 
 ### Supporting resolution logic (optional)
 
@@ -505,15 +513,15 @@ This list is a guide for whoever writes or reviews a governance file.
 - File naming and location follow the convention: `governance/aiurm_governance_{project}.txt`.
 - All mandatory governance fields are present.
 - Governance marker `[*aiurm_governance_{project}] #0` is present and correctly named.
-- Data section contains only `*marker` references (no content).
-- Logic section contains only `*marker` references (no content).
+- Data section contains only marker references (no content).
+- Logic section contains only marker references (no content).
 - Every Result step has a title, an Apply block, and a result marker assignment.
 - Result steps are numbered for human reference only.
 - Execution follows the logical order of Result blocks, not necessarily their numeric labels.
 - File ends with `# End of pipeline definition`.
 - Every Logic marker referenced in any Result Apply block is declared in the Logic section.
 - Every Data marker referenced in any Result Apply block is declared in the Data section.
-- Every referenced Data and Logic marker has a corresponding artifact in the contextspace.
+- Every referenced Data and Logic marker has a corresponding artifact in its source or at its declared address.
 
 ---
 
@@ -521,9 +529,12 @@ This list is a guide for whoever writes or reviews a governance file.
 
 Markers referenced in an Apply block are resolved during execution of the corresponding Result step.
 
-Each execution produces its own code and results from the artifacts resolved in its Apply blocks.
-Code or results from another contextspace, project, session, or execution are used only when
-the governance or a resolution logic points to them by AIUAR address.
+Each pipeline execution produces its own results, isolated from any unreferenced AIUAR address.
+The executor uses only the addresses referenced by the pipeline (in its governance and in the Data and Logic
+declared there) or at launch, in the execute command. Any other session, project or execution is out of scope:
+it is not searched or read, even as an example or for comparison, unless clearly instructed by the user.
+
+If Git is present, no Git operation is performed, including reading its history, unless declared in the governance.
 
 Good practice: the executor persists the result of each Apply as soon as it is available.
 Work already done stays recorded if the execution is interrupted, and later steps start
@@ -532,7 +543,7 @@ from the written result.
 Resolution requires:
 
 1. The marker is declared in the appropriate governance section (`Data` or `Logic`).
-2. A corresponding artifact with the same name exists in the active contextspace.
+2. A corresponding artifact exists in the declared source, or at the address declared for the marker.
 
 Declaration without artifact, or artifact without declaration, is a resolution failure for that step.
 
@@ -540,8 +551,19 @@ Declaration without artifact, or artifact without declaration, is a resolution f
 
 If any marker referenced in an Apply block cannot be resolved, the executor must:
 
-1. Write an exception record to the `project_exception` address declared in the executing project's governance, following the referenced project's contract.
+1. Write an exception record through `project_exception`, following its schema, with `exception_type = UNRESOLVABLE_MARKER` and `action = ABORTED`.
+
 2. Abort execution of the current step. Subsequent steps that do not depend on the failed marker may continue.
+
+### Execution session at launch
+
+`aiuar_result_output`, like any other governance field, may be given at launch. It specifies the result session.
+
+- Create the session if it does not exist.
+- Preserve the existing `execution_id`, if available. Otherwise, generate one.
+- A Result step is resolved when its artifact is complete in that session and carries the expected `aiurm_marker`.
+- Execute only unresolved steps, unless otherwise instructed at launch.
+- Without `aiuar_result_output` at launch, the value declared in the governance applies.
 
 ---
 

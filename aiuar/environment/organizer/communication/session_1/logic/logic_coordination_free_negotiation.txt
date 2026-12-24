@@ -1,0 +1,18 @@
+L1. Roles
+- coordination_mode = free_negotiation.
+- Every participant has agent_role = participant.
+
+L2. Organization
+- All participants must organize themselves to resolve
+  the target pipeline through the available message types
+  of the communication channel.
+- Parallel turns are allowed, respecting dependencies.
+- All coordination decisions delegated to this mode
+  by the communication protocol are resolved through
+  free negotiation among participants.
+
+L3. Termination
+- ABORTED by decision (receive L7).
+- END upon resolution of the target pipeline (receive L4).
+
+[*logic_coordination_free_negotiation] #0

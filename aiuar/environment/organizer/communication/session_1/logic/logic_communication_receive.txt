@@ -1,0 +1,144 @@
+L1. Launch binding
+- Co-execution is launched on the target governance, never on this project. At launch each agent declares:
+    the target governance  -> the target pipeline, executed under its own governance contract
+    agent_self             -> identity of this executor
+  and receives, through "coordinated by ***communication*governance with ...", the launch_fields:
+    session_channel        -> the session of the channel, new for each launch
+    coordination_mode      -> manager_worker | round_robin | peer_review | self_claim | free_negotiation | custom_assignment
+    agent_participants     -> ordered list of two or more distinct agents
+- This pipeline repeats until a terminal status (governance.execution_loop).
+- *data_communication_target is materialized from the target declared at launch (see its resolution_protocol).
+- Launch validation, before any message. On failure report it to the launcher and stop; no message is sent,
+  because no thread exists for this agent:
+    a field outside governance.launch_fields, a missing launch field, coordination_mode outside its
+    enumeration, fewer than two or repeated agents in agent_participants, or an agent_role declared at
+    launch                                                   -> COORDINATION_CONFIG_INVALID
+    agent_self not in agent_participants (exact, lowercase)  -> AGENT_IDENTITY_INVALID
+    *logic_coordination_mode, or the coordination logic it designates (custom_assignment),
+    not found or not loadable                                -> COORDINATION_LOGIC_UNRESOLVABLE
+- Initiator = first agent of agent_participants, in every mode.
+- agent_role is never declared at launch. Each agent derives its own agent_role and the role of every
+  participant from the coordination logic (*logic_coordination_mode, Roles section). This project records agent_role
+  verbatim; its meaning is defined only by the coordination logic.
+
+L2. Channel and thread
+- Channel = the session of governance.aiuar_result_output, given by session_channel at launch.
+- Messages are the results of the channel whose marker matches governance.claim_pattern. Ignore any other artifact.
+- New messages have message_type AGENT_JOIN, AGENT_LEAVE, STEP_STATUS, STEP_ASSIGNMENT, HELP_REQUEST,
+  HELP_RESPONSE or COORDINATION and a nonempty subject.
+- Thread = all messages of the channel. One channel, one launch: every message must carry the
+  same target block; a message with a different target block is ignored and written to project_exception
+  as TARGET_BINDING_MISMATCH.
+- A thread that holds a terminal STEP_STATUS (END or ABORTED) is never reopened. An AGENT_LEAVE after END
+  belongs to the ended thread and never reopens it.
+- Opening:
+    initiator -> binds the target (L6 target binding), creates the session of governance.aiuar_result_output,
+                 if it does not exist, and opens the thread with its AGENT_JOIN (L3) only in a channel
+                 without messages. A channel that already holds messages cannot be resolved: report it to
+                 the launcher and stop.
+    otherwise -> does not create the channel session; waits (L6) for the opening AGENT_JOIN.
+
+L3. Join
+- Every participant sends exactly one AGENT_JOIN per thread, to ALL, declaring its derived agent_role
+  and the target governance marker *aiurm_governance_{project}.
+- The initiator's AGENT_JOIN opens the thread and carries the bound target block and the coordination
+  block (session_channel, coordination_mode, resolved address of *logic_coordination_mode,
+  agent_participants in launch order). Every other participant copies both blocks verbatim into its own
+  AGENT_JOIN.
+- Every other participant joins only if the opening AGENT_JOIN has the same target, session_channel,
+  coordination_mode and agent_participants, in the same order, as its launch; otherwise it keeps waiting (L6).
+- Joined set = distinct "from" values of AGENT_JOIN messages in the thread. The role of each participant
+  is the agent_role of its AGENT_JOIN, which must equal the role derived by the coordination logic.
+- An AGENT_JOIN from an agent outside agent_participants is not counted: write AGENT_IDENTITY_INVALID to
+  project_exception. A repeated AGENT_JOIN from the same agent is not counted again.
+- No STEP_ASSIGNMENT or target Result step happens until the joined set equals
+  agent_participants. All participants wait as L6 defines until then.
+
+L4. Verify progress and eligible steps
+- STEP_STATUS RESOLVED reports completion; by itself it grants no turn.
+- When the coordination logic requires it, the agent that receives a STEP_STATUS RESOLVED ("to")
+  verifies it before acting on it. Its sender, the turn that it fulfills and the agent that receives it
+  are defined by the coordination logic. It is valid only if it replies to the turn grant of that step
+  (L5) or to the message the coordination logic designates (e.g. a revision request in peer_review),
+  its sender is the owner of that turn, its marker/title match the step and the target governance,
+  and the reported artifact is really resolved:
+    the artifact at step_resolved.aiuar_address exists
+    its aiurm_marker == "[" + step_resolved.result_marker + "]"
+    its execution_id == target.execution_id
+- Verification failure is not terminal: the verifier writes VERIFICATION_FAILED to project_exception and
+  sends a COORDINATION to the owner, in_reply_to the STEP_STATUS, stating what failed. The owner corrects
+  the artifact and sends a new STEP_STATUS RESOLVED replying to the same turn grant. If the owner cannot
+  produce a valid result, it sends ABORTED (L7).
+- Resolved set = result markers in RESOLVED STEP_STATUS messages of the thread (verified, when the
+  coordination logic requires verification).
+- Eligible step = an unresolved target Result block, without an active turn, whose Apply references only
+  Results already in the resolved set. Target steps are never reordered: unless the coordination logic
+  allows parallel turns, the next step is the first unresolved Result block in target governance logical order.
+- Active turn = a turn grant (L5) without a STEP_STATUS RESOLVED (verified, when the coordination logic
+  requires verification) or an ABORTED replying to it. A first step that the coordination logic starts
+  without a grant message is an active turn from its IN PROGRESS until the STEP_STATUS RESOLVED or ABORTED
+  of that step.
+  There is at most one active turn per step. Only a coordination logic that allows parallel turns may
+  have more than one active turn in the thread.
+- END: when no unresolved step and no active turn remain, the agent the coordination logic designates
+  sends END to ALL; no grant follows.
+- Claimed STEP_STATUS END -> no turn is granted; send AGENT_LEAVE only after its own work has finished
+  (send L1), then stop. Claimed ABORTED -> stop the loop.
+
+L5. Turn grant
+- A turn grant gives its owner governance.turn_size target Result step(s), currently one. It is either:
+    explicit -> a STEP_ASSIGNMENT whose "to" is the owner (coordination logics that assign)
+    implicit -> the event the coordination logic declares as grant (e.g. the STEP_STATUS RESOLVED of
+                the previous step addressed to the next owner)
+- STEP_ASSIGNMENT is claimable only by its "to" agent, whether "from" is another participant or self.
+  Check the thread binding, the assigner identity required by the coordination logic, the target
+  governance title and marker, and that no RESOLVED or ABORTED already replies to it.
+- AGENT_JOIN, AGENT_LEAVE, COORDINATION and HELP messages never grant a target turn.
+- Two grants for the same unresolved marker -> the priority rule of the coordination logic, when it defines
+  one (the losing grant is void); otherwise ASSIGNMENT_CONFLICT to project_exception; grant no turn.
+
+L6. Claim and execute the turn
+- Target binding (session and execution_id of the target execution):
+    THREAD_START -> before its AGENT_JOIN, the initiator resolves the target result session by the target
+                    governance (or as given at launch), creates it if it does not exist, and keeps the
+                    execution_id of its results or, if there are none, generates one in the format the
+                    target governance declares.
+    otherwise    -> copied verbatim from the initiator's AGENT_JOIN through every message of the thread.
+  Never re-evaluate the target session or generate a new target execution_id inside an open thread.
+- Obligations of the owner:
+    resolve exactly the granted step, under the target governance contract (Apply block, resolution mode,
+    result contract, environment writes) with the bound session and execution_id;
+    send the start and resolution messages the coordination logic requires;
+    before sending STEP_STATUS RESOLVED, check the channel for COORDINATION or HELP_RESPONSE messages
+    related to its step;
+    never resolve a target step without its turn grant; never modify a result written by another participant;
+    code written for the turn goes into the target's project_code node, in a per-agent node {agent_self}.
+- Every target audit, log and exception record an agent writes carries "executor_agent": agent_self and
+  "aiuar_communication": the full AIUAR address of the channel.
+- Rework: after its STEP_STATUS RESOLVED, the owner changes the result only when the coordination logic
+  allows a rework and the agent it designates asks for it. The owner then sends STEP_STATUS IN PROGRESS
+  reopening the step, reworks the result, records the rework in the target audit, and sends a new
+  STEP_STATUS RESOLVED. Both reply to the message that asked for the rework and go to the recipient the
+  coordination logic designates.
+- Resume: if the granted step's result already exists with the bound execution_id and no STEP_STATUS
+  RESOLVED replies to the grant, only the owner verifies and reuses it.
+- Waiting: the agent keeps checking the channel within the same session; ending the session or the turn
+  is not waiting. After any action other than checking the channel, the agent checks the channel at once and
+  the interval returns to governance.claim_poll_interval_min_sec. Each check that leads to no action
+  adds governance.claim_poll_interval_inc_sec to the interval, up to governance.claim_poll_interval_max_sec.
+- CLAIM_TIMEOUT: each agent counts its own timeout from the start of its wait and restarts it with any
+  new message it finds in the channel. No new message for governance.claim_timeout_sec ->
+  stop. There is no other unavailability rule.
+- Polling code, if generated, goes into the target's project_code node, in a per-agent node {agent_self}.
+
+L7. ABORTED
+- Objective: a Data, Logic or Result referenced in the Apply of the step is missing or cannot be loaded.
+  A Result whose step is still unresolved is pending: the owner waits for it (coordination logics that
+  grant a step before its dependencies are resolved).
+  The owner sends ABORTED to ALL, replying to its turn grant, and writes the exception.
+- Owner failure: the owner cannot produce the step result (including after a verification failure).
+- Otherwise: work around, continue and record the limitation in the target audit (ai_observation).
+  The step is RESOLVED.
+- By decision: only as the coordination logic defines (who decides and how).
+- ABORTED is terminal for the whole thread: all participants stop.
+[*logic_communication_receive] #0

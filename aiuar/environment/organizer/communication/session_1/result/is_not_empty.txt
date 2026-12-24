@@ -1,0 +1,6 @@
+This file is a placeholder so session_1/result/ is tracked under FILESYSTEM substrate.
+session_1 holds only the specification (data and logic). session_policy = PER_LAUNCH:
+messages are written by the agents into the channel of each launch, not here:
+  *****environment****organizer***communication**{session_channel}*result_communication_{YYYYMMDD_HHMMSS}_{random_6}
+One channel, one launch; a thread with a terminal STEP_STATUS (END, ABORTED) is never reopened.
+This file is not a message and must be ignored by the claim.

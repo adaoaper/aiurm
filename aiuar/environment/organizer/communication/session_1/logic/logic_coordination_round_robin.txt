@@ -1,0 +1,25 @@
+L1. Roles
+- coordination_mode = round_robin. Every participant has agent_role = executor.
+- The initiator is the first agent of agent_participants.
+
+L2. Ownership (implicit grant)
+- Two fixed orders: steps follow target governance logical order, one at a time (the next step is
+  always the first unresolved Result block); owners follow agent_participants order.
+- Owner of the first step = the initiator. It starts the first step once the joined set equals
+  agent_participants.
+- Owner of each next step = the participant that follows the previous owner in agent_participants
+  order; after the last participant, the order restarts at the first (A -> B -> C -> A). Its turn
+  grant is the previous STEP_STATUS RESOLVED addressed to it, effective as soon as it is written.
+
+L3. Handoff and END
+- On starting its step, the owner sends STEP_STATUS IN PROGRESS to ALL, then resolves the step.
+  in_reply_to = the previous RESOLVED; null for the first step.
+- After resolving, the owner sends STEP_STATUS RESOLVED to the next participant, replying to its
+  turn grant.
+- The next participant starts the next step as soon as it receives the RESOLVED. If no unresolved
+  step remains, it sends END to ALL.
+- A RESOLVED step is final.
+
+L4. ABORTED by decision
+- The owner decides and sends ABORTED (receive L7), stating the reason in agent_note.
+[*logic_coordination_round_robin] #0

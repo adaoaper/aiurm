@@ -1,0 +1,46 @@
+L1. Roles
+- coordination_mode = self_claim. Every participant has agent_role = executor.
+- The initiator is the first participant in agent_participants.
+
+L2. Claim (explicit self-grant)
+- First round: once all participants have joined, the initiator makes the first claim.
+  The others follow in agent_participants order, one claim each. Each participant may
+  choose as soon as the previous claim is visible in the channel. The first round ends
+  when every participant has claimed once or no step is available to claim.
+- Any unresolved step without an active claim may be claimed.
+- To claim a step, send STEP_ASSIGNMENT CLAIMED to yourself (from = to = agent_self),
+  with the chosen step in step_context and in_reply_to = null. The claim is visible to
+  all participants.
+- Each participant holds at most one active claim. The claim remains active while
+  the participant waits for dependencies and while it executes the step. It ends
+  when the participant sends RESOLVED or loses the claim.
+- After the first round, any participant without an active claim may immediately
+  choose an available step. If none is available, it waits.
+
+L3. Start and resolution
+- A claimant may start as soon as every Result referenced by the step's Apply is
+  resolved (receive L4); while one is pending, it waits. If the step has no Result
+  dependencies, it may start immediately, even while other participants are making
+  their first claims.
+- Steps with no unresolved dependency may be resolved in parallel.
+- Before starting, check the channel for competing claims on the same step.
+  Among claims visible at confirmation, the participant earliest in
+  agent_participants order has priority. A participant that loses its claim
+  returns to L2.
+- Confirm the start by sending STEP_STATUS IN PROGRESS to ALL, replying to the
+  winning claim. Only one start may be confirmed per step. Once confirmed,
+  a later claim cannot displace the owner. If two starts are confirmed for the same
+  step, the participant earliest in agent_participants order keeps it; the other stops
+  before writing the target result and returns to L2.
+- The owner resolves the step and sends STEP_STATUS RESOLVED to ALL, replying
+  to the same claim.
+- A RESOLVED step is final.
+
+L4. END
+- When every target Result step is resolved and no active claim remains,
+  the initiator sends STEP_STATUS END to ALL, replying to the last RESOLVED.
+
+L5. ABORTED by decision
+- The owner of the step decides and sends STEP_STATUS ABORTED to ALL (receive L7),
+  replying to its claim and stating the reason in agent_note.
+[*logic_coordination_self_claim] #0

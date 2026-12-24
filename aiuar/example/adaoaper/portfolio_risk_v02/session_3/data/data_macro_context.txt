@@ -1,0 +1,20 @@
+﻿{
+  "inflation_forecast": 3.0,
+  "gdp_outlook": 0.8,
+  "fed_rate_projection": 4.75,
+  "oil_volatility_index": 36,
+  "tail_risk_index": 0.71,
+  "market_regime": "Late-cycle Slowdown",
+  "systemic_signals": [
+    "Tech Overextension",
+    "Crypto Momentum Decay",
+    "LongDurationPressure",
+    "CreditSpreadAlert",
+    "NegativeRealYieldRisk",
+    "LiquidityCompression",
+    "SuitabilityTightening",
+    "EnergySupplyShock"
+  ]
+}
+[*data_macro_context] #0
+

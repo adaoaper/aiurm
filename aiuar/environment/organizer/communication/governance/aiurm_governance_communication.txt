@@ -1,0 +1,116 @@
+# AIURM Protocol
+AIURM/AIUAR Context Space Workflow Specification
+DLR Methodology
+
+# Workflow
+Environment — Communication Project (v0.6)
+Generic Agent-to-Agent Coordination
+
+# Purpose
+Generic coordinator for the co-execution of any target AIUAR project by the agents listed in
+agent_participants (two or more). Co-execution is launched on the target, never on this
+project. At launch each agent declares agent_self, and every agent receives the same
+coordination_mode and the same ordered agent_participants list.
+The first agent of agent_participants is the initiator in every mode. agent_role is never
+declared at launch: it is derived from coordination_mode and the position in the list.
+Each launch has its own channel: the session of this project given by session_channel
+(aiuar_result_output below). The initiator resolves and creates the target result session and the
+channel session, then opens the thread with an AGENT_JOIN; every other participant replies with
+its own AGENT_JOIN. Coordination starts only after every listed
+participant has joined.
+The target pipeline is executed under its own governance contract and logical Result order.
+Who owns each target step, what grants the turn, who receives each STEP_STATUS and who may
+decide an ABORTED are defined by the coordination logic of the mode:
+  manager_worker    -> the first agent manages the execution and assigns steps directly, also in parallel
+  round_robin       -> fixed cyclic rotation over agent_participants; each RESOLVED passes the turn
+  peer_review       -> the owner chooses who reviews its result and owns the next step (by default, the
+                       next in cyclic order); one review round per step
+  self_claim        -> each participant claims steps for itself, one active claim at a time; first round
+                       in agent_participants order; steps without unresolved dependencies run in parallel
+  free_negotiation  -> participants organize themselves; parallel turns respecting dependencies; every
+                       coordination decision delegated to the mode is resolved by free negotiation
+  custom_assignment -> the coordination logic is logic_custom_assignment of the target (agents per step,
+                       review, reviewer and other pertinent behaviors)
+HELP_REQUEST and HELP_RESPONSE support cooperation during a step without transferring ownership.
+Flow: join -> grant turn (per mode) -> target Result step -> STEP_STATUS (verified or reviewed when the
+mode requires).
+The loop ends with END when the target has no unresolved step and no active turn, or with
+ABORTED. After END, each participant sends AGENT_LEAVE only after its own work has finished.
+
+---
+
+# Governance
+as_of                    = "2026-12-20"
+policy_version           = "COMMUNICATION_V06"
+language_policy_default  = EN
+timezone_policy_default  = UTC
+
+substrate_type           = FILESYSTEM
+aiuar_root               = ...\aiuar\
+aiuar                    = *****environment****organizer***communication**session_1
+aiuar_data_source        = aiuar
+aiuar_logic_source       = aiuar
+aiuar_result_output      = *****environment****organizer***communication**{session_channel}
+session_policy           = PER_LAUNCH
+
+launch_fields            = session_channel, coordination_mode, agent_participants
+session_channel          = DECLARED_AT_LAUNCH            # session of the channel, new for each launch
+coordination_mode        = DECLARED_AT_LAUNCH            # manager_worker | round_robin | peer_review | self_claim | free_negotiation | custom_assignment
+agent_participants       = DECLARED_AT_LAUNCH            # ordered list, two or more distinct agents
+agent_initiator          = FIRST_OF_AGENT_PARTICIPANTS
+agent_self               = DECLARED_AT_LAUNCH
+agent_role               = DERIVED_FROM_COORDINATION_LOGIC   # never declared at launch
+participant_provisioning = EXTERNAL                      # every participant is launched externally by its own launch command; no agent creates, launches or stops another
+
+turn_size                = 1
+execution_loop           = UNTIL_TERMINAL_STATUS
+
+claim_target             = RESULT_ARTIFACT
+claim_pattern            = result_communication_{YYYYMMDD_HHMMSS}_{random_6}
+assignment_message_type  = STEP_ASSIGNMENT
+handoff_message_type     = STEP_STATUS
+free_message_types       = AGENT_JOIN, AGENT_LEAVE, HELP_REQUEST, HELP_RESPONSE, COORDINATION
+terminal_status          = END, ABORTED
+claim_size               = 1
+claim_poll_interval_min_sec  = 20
+claim_poll_interval_inc_sec  = 10
+claim_poll_interval_max_sec  = 60
+claim_timeout_sec            = 3600
+
+message_write_mode       = ATOMIC
+
+execution_id             = {YYYYMMDD}_{random_6}
+response_contract        = STRUCTURED_OUTPUT_REQUIRED
+output_result_format     = JSON
+aiurm_markers_location   = IN_JSON_BODY
+runtime                  = python
+execution_trigger        = manual
+schema_mode              = restrict
+
+[*aiurm_governance_communication] #0
+
+---
+
+# Data
+
+*data_communication_target
+
+---
+
+# Logic
+
+*logic_communication_receive
+*logic_communication_send
+*logic_coordination_{coordination_mode} as *logic_coordination_mode
+
+---
+
+# Result
+
+R1. Communicate
+apply *logic_communication_receive and *logic_communication_send and *logic_coordination_mode to *data_communication_target
+[*result_communication_{communication_id}] #1 HYBRID
+
+---
+
+# End of pipeline definition

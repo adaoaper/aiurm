@@ -1,0 +1,457 @@
+﻿[
+  {
+    "portfolio_id": "PF041",
+    "investor_name": "Helena Vasconcelos",
+    "age": 66,
+    "risk_profile": "Conservative",
+    "reported_total_value": 220000.0,
+    "holdings": [
+      {
+        "asset": "US Treasury Bill 3M",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 90000.0
+      },
+      {
+        "asset": "US Treasury 5Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 60000.0
+      },
+      {
+        "asset": "Corporate Bond AA",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 40000.0
+      },
+      {
+        "asset": "Gold ETF",
+        "type": "ETF",
+        "sector": "Commodities",
+        "value": 30000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF042",
+    "investor_name": "Owen Fitzgerald",
+    "age": 44,
+    "risk_profile": "Balanced",
+    "reported_total_value": 200000.0,
+    "holdings": [
+      {
+        "asset": "AAPL",
+        "type": "Equity",
+        "sector": "Technology",
+        "value": 30000.0
+      },
+      {
+        "asset": "Apple",
+        "type": "Equity",
+        "sector": "Consumer Electronics",
+        "value": 25000.0
+      },
+      {
+        "asset": "Apple Inc.",
+        "type": "Equity",
+        "sector": "Technology",
+        "value": 20000.0
+      },
+      {
+        "asset": "S&P500 ETF",
+        "type": "ETF",
+        "sector": "Diversified",
+        "value": 50000.0
+      },
+      {
+        "asset": "US Treasury 10Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 55000.0
+      },
+      {
+        "asset": "Cash USD",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 20000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF043",
+    "investor_name": "Walter Brennan",
+    "age": 72,
+    "risk_profile": "Aggressive",
+    "reported_total_value": 150000.0,
+    "holdings": [
+      {
+        "asset": "BTC",
+        "type": "Crypto",
+        "sector": "Digital Assets",
+        "value": 40000.0
+      },
+      {
+        "asset": "Bitcoin",
+        "type": "Crypto",
+        "sector": "Digital Assets",
+        "value": 30000.0
+      },
+      {
+        "asset": "bitcoin",
+        "type": "Crypto",
+        "sector": "Digital Assets",
+        "value": 10000.0
+      },
+      {
+        "asset": "ETH",
+        "type": "Crypto",
+        "sector": "Digital Assets",
+        "value": 20000.0
+      },
+      {
+        "asset": "BTC ETF",
+        "type": "ETF",
+        "sector": "Diversified",
+        "value": 30000.0
+      },
+      {
+        "asset": "Cash USD",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 20000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF044",
+    "investor_name": "Lívia Carvalho",
+    "age": 24,
+    "risk_profile": "Conservative",
+    "reported_total_value": 200000.0,
+    "holdings": [
+      {
+        "asset": "MicroStrategy (MSTR)",
+        "type": "Equity",
+        "sector": "Technology",
+        "value": 16000.0
+      },
+      {
+        "asset": "US Treasury 2Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 70000.0
+      },
+      {
+        "asset": "Corporate Bond AAA",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 60000.0
+      },
+      {
+        "asset": "Dividend ETF",
+        "type": "ETF",
+        "sector": "Diversified",
+        "value": 34000.0
+      },
+      {
+        "asset": "Cash",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 20000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF045",
+    "investor_name": "Marcus Oyelaran",
+    "age": 39,
+    "risk_profile": "Balanced",
+    "reported_total_value": 201000.0,
+    "holdings": [
+      {
+        "asset": "Energy ETF",
+        "type": "ETF",
+        "sector": "Energy",
+        "value": 30000.0
+      },
+      {
+        "asset": "Energy Bond",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 30000.0
+      },
+      {
+        "asset": "Private Credit Fund",
+        "type": "Alternatives",
+        "sector": "Private Credit",
+        "value": 30000.0
+      },
+      {
+        "asset": "Corporate Bond BBB",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 30000.0
+      },
+      {
+        "asset": "Healthcare ETF",
+        "type": "ETF",
+        "sector": "Healthcare",
+        "value": 25000.0
+      },
+      {
+        "asset": "US Treasury 5Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 25000.0
+      },
+      {
+        "asset": "Cash USD",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 30000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF046",
+    "investor_name": "Sofia Albuquerque",
+    "age": 31,
+    "risk_profile": "aggressive",
+    "reported_total_value": 150000.0,
+    "holdings": [
+      {
+        "asset": "TSLA",
+        "type": "Equity",
+        "sector": "Technology",
+        "value": 30000.0
+      },
+      {
+        "asset": "Tesla",
+        "type": "Equity",
+        "sector": "Automotive",
+        "value": 15000.0
+      },
+      {
+        "asset": "NIO",
+        "type": "Equity",
+        "sector": "Automotive",
+        "value": 20000.0
+      },
+      {
+        "asset": "ARKK",
+        "type": "Equity",
+        "sector": "Technology",
+        "value": 35000.0
+      },
+      {
+        "asset": "Solana",
+        "type": "Crypto",
+        "sector": "Digital Assets",
+        "value": 25000.0
+      },
+      {
+        "asset": "Cash USD",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 25000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF048",
+    "investor_name": "Margaret Okafor",
+    "age": 68,
+    "risk_profile": "Conservative",
+    "reported_total_value": 248125.0,
+    "holdings": [
+      {
+        "asset": "US Treasury 2Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 40000.0
+      },
+      {
+        "asset": "US Treasury 10Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 60000.0
+      },
+      {
+        "asset": "US Treasury 20Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 70000.0
+      },
+      {
+        "asset": "US Treasury 30Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 80000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF050",
+    "investor_name": "Kenji Watanabe",
+    "age": 29,
+    "risk_profile": "Aggressive",
+    "reported_total_value": 146100.0,
+    "holdings": [
+      {
+        "asset": "Nasdaq 100 ETF",
+        "type": "ETF",
+        "sector": "Technology",
+        "value": 40000.0
+      },
+      {
+        "asset": "COIN",
+        "type": "Equity",
+        "sector": "Financial Services",
+        "value": 25000.0
+      },
+      {
+        "asset": "Coinbase",
+        "type": "Equity",
+        "sector": "Financial Services",
+        "value": 15000.0
+      },
+      {
+        "asset": "Innovation ETF",
+        "type": "ETF",
+        "sector": "Innovation",
+        "value": 30000.0
+      },
+      {
+        "asset": "Tech Growth ETF",
+        "type": "ETF",
+        "sector": "Technology",
+        "value": 10000.0
+      },
+      {
+        "asset": "US Treasury 2Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 15000.0
+      },
+      {
+        "asset": "Cash USD",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 10000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF051",
+    "investor_name": "Beatriz Fonseca",
+    "age": 55,
+    "risk_profile": "Moderate",
+    "reported_total_value": 200000.0,
+    "holdings": [
+      {
+        "asset": "US Treasury 5Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 80000.0
+      },
+      {
+        "asset": "Corporate Bond A+",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 50000.0
+      },
+      {
+        "asset": "Corporate Bond A",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 30000.0
+      },
+      {
+        "asset": "Dividend ETF",
+        "type": "ETF",
+        "sector": "Diversified",
+        "value": 40000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF054",
+    "investor_name": "Roberto Almeida",
+    "age": 61,
+    "risk_profile": "Conservative",
+    "reported_total_value": 200000.0,
+    "holdings": [
+      {
+        "asset": "Bitcoin ETF",
+        "type": "ETF",
+        "sector": "Diversified",
+        "value": 22000.0
+      },
+      {
+        "asset": "US Treasury 2Y",
+        "type": "Bond",
+        "sector": "Government",
+        "value": 80000.0
+      },
+      {
+        "asset": "Corporate Bond AAA",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 58000.0
+      },
+      {
+        "asset": "Cash USD",
+        "type": "Cash",
+        "sector": "Cash",
+        "value": 40000.0
+      }
+    ]
+  },
+  {
+    "portfolio_id": "PF058",
+    "investor_name": "Gustav Eriksen",
+    "age": 45,
+    "risk_profile": "Aggressive",
+    "reported_total_value": 1850000.0,
+    "holdings": [
+      {
+        "asset": "Tesla",
+        "type": "Equity",
+        "sector": "Automotive",
+        "value": 46250.75
+      },
+      {
+        "asset": "Meta",
+        "type": "Equity",
+        "sector": "Technology",
+        "value": 37000.25
+      },
+      {
+        "asset": "Energy ETF",
+        "type": "ETF",
+        "sector": "Energy",
+        "value": 27750.0
+      },
+      {
+        "asset": "REIT ETF",
+        "type": "ETF",
+        "sector": "Real Estate",
+        "value": 27750.0
+      },
+      {
+        "asset": "Corporate Bond BBB",
+        "type": "Bond",
+        "sector": "Corporate",
+        "value": 18500.0
+      },
+      {
+        "asset": "Commodities ETF",
+        "type": "ETF",
+        "sector": "Commodities",
+        "value": 27749.0
+      }
+    ]
+  }
+]
+[*data_portfolio_data_raw] #0
+

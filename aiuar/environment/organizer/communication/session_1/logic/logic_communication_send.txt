@@ -1,0 +1,120 @@
+L1. When and what
+- At thread start every participant sends one AGENT_JOIN to ALL: the initiator first, after binding the
+  target; every other participant replies to it. AGENT_JOIN never grants a turn.
+- After an END, each participant sends one AGENT_LEAVE to ALL, replying to the END, only after its own
+  work in the thread has finished; then it stops. AGENT_LEAVE never grants a turn or reopens the thread.
+- Which messages are sent between the join and the END, by whom and to whom, is defined by the
+  coordination logic (*logic_coordination_mode): turn grants, start messages, the recipient of each
+  STEP_STATUS, reviews, ABORTED by decision.
+- STEP_STATUS outcomes:
+    granted step completed                          -> RESOLVED, to the recipient the coordination logic designates
+    start of a step (when the coordination logic requires it) -> IN PROGRESS, to ALL or to the recipient
+                                                       the coordination logic designates
+    ABORTED (receive L7)                            -> ABORTED, to ALL
+    no unresolved step and no active turn           -> END, to ALL, by the agent the coordination logic designates
+    claimed END                                     -> no STEP_STATUS; only AGENT_LEAVE (above)
+    claimed ABORTED, CLAIM_TIMEOUT, launch, identity or binding exception -> send nothing.
+- HELP_REQUEST and HELP_RESPONSE may be exchanged at any time in a bound thread, including while a step
+  is IN PROGRESS, to one participant or to ALL. They support cooperation but never transfer ownership,
+  complete a step, grant a turn or end the thread.
+- A pass that leads to no action (waiting) sends no message and produces no result.
+
+L2. Identity
+- communication_id = {YYYYMMDD_HHMMSS}_{random_6}  (6 lowercase hex chars)
+- Each message is the result *result_communication_{communication_id} of the channel
+  (governance.aiuar_result_output).
+- Never overwrite: on collision generate a new random_6.
+
+L3. Schema (strict JSON, schema_mode = restrict, field order fixed)
+{
+  "aiurm_marker": "[*result_communication_{communication_id}]",
+  "aiuar_address": "*****environment****organizer***communication**{session_channel}*result_communication_{communication_id}",
+  "communication_id": "...",
+  "message_type": "AGENT_JOIN | AGENT_LEAVE | STEP_STATUS | STEP_ASSIGNMENT | HELP_REQUEST | HELP_RESPONSE | COORDINATION",
+  "subject": "{nonempty concise topic}",
+  "from": "{agent_self}",
+  "agent_role": "{agent_role of agent_self, derived by the coordination logic}",
+  "to": "{one of agent_participants} | ALL",
+  "in_reply_to": "{replied communication_id} | null",
+  "timestamp": "RFC 3339",
+  "target": {
+    "aiuar_target": "{*data_communication_target.aiuar_target}",
+    "aiuar_session": "{full AIUAR address of the bound target session}",
+    "execution_id": "{target execution_id}"
+  },
+  "coordination": {
+    "session_channel": "{session_channel}",
+    "coordination_mode": "manager_worker | round_robin | peer_review | self_claim | free_negotiation | custom_assignment",
+    "logic_coordination_mode": "{resolved address of *logic_coordination_mode}",
+    "agent_participants": ["{first = initiator}", "..."]
+  } | null,
+  "step_context": {
+    "step_title": "...",
+    "result_marker": "*result_... | *aiurm_governance_{project}"
+  } | null,
+  "step_resolved": {
+    "step_title": "...",
+    "result_marker": "*result_...",
+    "aiuar_address": "{full AIUAR address of the target result}",
+    "resolution_applied": "INFERENCE | HYBRID | DETERMINISTIC | null"
+  } | null,
+  "status_marker": "RESOLVED | END | ABORTED | IN PROGRESS | ASSIGNED | CLAIMED | null",
+  "agent_note": "... | null"
+}
+- All messages in a thread copy the same target block verbatim.
+- coordination is required in every AGENT_JOIN (the initiator writes it; the others copy it verbatim)
+  and is null in every other message.
+- AGENT_JOIN uses status_marker = null, to = ALL and step_context.result_marker = the target governance marker
+  *aiurm_governance_{project}. The initiator's AGENT_JOIN has in_reply_to = null and opens the thread;
+  every other AGENT_JOIN replies to it. Its agent_note identifies the sender in this format:
+    "agent={client}; model={model id}; version={client version}; effort={reasoning effort}"
+  Every key is present; an unknown value is written as unknown.
+- AGENT_LEAVE uses status_marker = null, to = ALL, in_reply_to = the END, step_resolved = null and
+  step_context.result_marker = the target governance marker *aiurm_governance_{project}.
+- STEP_STATUS uses RESOLVED, IN PROGRESS, END or ABORTED.
+    RESOLVED requires step_resolved with the target's title and marker exactly as declared in target
+    governance, and replies to the turn grant of the step (receive L5) or to the message the
+    coordination logic designates; null for a first step that the coordination logic starts without a
+    grant message.
+    IN PROGRESS (start of a step) has step_context = the step, step_resolved = null and replies to the
+    turn grant or to the message the coordination logic designates; null for a first step that the
+    coordination logic starts without a grant message.
+    END has step_resolved null and step_context.result_marker = the target governance marker
+    *aiurm_governance_{project}, closing the thread on the governance the AGENT_JOIN opened; it replies to
+    the last STEP_STATUS RESOLVED (verified or accepted, when the coordination logic requires it).
+    ABORTED includes the relevant step in step_context when there is one, replies to the turn grant or to
+    the message that motivated it, and states the reason in agent_note.
+- STEP_ASSIGNMENT uses ASSIGNED (CLAIMED where the coordination logic has participants claim steps
+  for themselves), step_context = the granted step, step_resolved = null,
+  from = the assigner the coordination logic allows, to = owner. agent_note records the reason for the
+  assignment. It is append-only and grants exactly one target step even when from == to; no second
+  assignment for that marker is valid.
+- COORDINATION and HELP messages require IN PROGRESS and step_resolved = null. They may carry
+  step_context, but are never evidence of completion or assignment. Their use is defined by the
+  coordination logic (e.g. revision requests in peer_review, reports to the manager in manager_worker,
+  verification failures in receive L4).
+- A COORDINATION addressed to a participant by name (to = agent_self) is always answered by it,
+  in light of its content: by a reply to it (in_reply_to = that message), or by the message
+  it asks for, citing it in agent_note.
+- A COORDINATION to ALL may be replied to, but requires no reply, unless its agent_note asks for one;
+  the reply then goes to the sender.
+- A COORDINATION that replies to another COORDINATION requires no reply.
+- subject is required for every new message. Suggested subjects:
+  "Agent joined: {agent_self} ({agent_role})", "Agent left: {agent_self}",
+  "Step started: {step_title}", "Step resolved: {step_title}", "Target complete", "Step aborted",
+  "Verification failed: {step_title}", "Step assigned: {step_title}".
+  The coordination logic may add its own subjects.
+
+L4. Atomic write
+- Each message is written atomically (governance.message_write_mode): it is never visible partially written.
+  Messages are immutable and append-only.
+  No agent edits a message written by another agent.
+
+L5. Loop
+- Until every participant has joined, no participant grants, assigns or resolves a target step.
+- After a turn grant, its owner claims and resolves the step; the others follow the coordination logic.
+- After STEP_STATUS RESOLVED, the sender waits for the next grant the coordination logic gives it.
+- After STEP_STATUS END, each participant sends AGENT_LEAVE only after its own work has finished, then stops.
+- After STEP_STATUS ABORTED, all participants stop the thread.
+- AGENT_JOIN, AGENT_LEAVE, COORDINATION and HELP messages neither complete nor advance a target step.
+[*logic_communication_send] #0

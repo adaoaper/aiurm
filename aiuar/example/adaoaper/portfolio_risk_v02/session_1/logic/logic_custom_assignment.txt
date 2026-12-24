@@ -1,0 +1,88 @@
+Purpose: custom coordination logic for the co-execution of Portfolio Risk (v0.2) under
+communication with coordination_mode = custom_assignment (test configuration: fixed owner per
+step, selective review, parallel turns along the dependency graph).
+
+L1. Roles and participants
+- coordination_mode = custom_assignment. This logic requires exactly three agent_participants;
+  any other count -> COORDINATION_CONFIG_INVALID at launch (send L1).
+- Positions in launch order: P1 = first (initiator), P2 = second, P3 = third. Agent names are never
+  fixed here; every rule refers to positions.
+- Every participant has agent_role = executor. There is no hierarchy: no agent assigns, decides or
+  ends on behalf of another. Each executor executes its own steps and reviews the steps the table
+  gives it (L2). The initiator differs only in opening the thread (send L3).
+
+L2. Assignment table (owner and review per step; title and marker as declared in target governance)
+  step  result_marker                              owner  review  reviewer
+  R1    *result_portfolio_data_normalized          P1     yes     P2
+  R2    *result_portfolio_features                 P2     no      -
+  R3    *result_portfolio_risk_analysis            P3     yes     P1
+  R4    *result_portfolio_proposals                P1     no      -
+  R5    *result_macro_overlay                      P1     yes     P3
+  R6    *result_exec_outcomes                      P2     no      -
+  R7    *result_behavioral_risk                    P3     no      -
+  R8    *result_stress_test_results                P2     no      -
+  R9    *result_conservative_outcomes              P3     yes     P2
+  R10   *result_aggressive_outcomes                P2     yes     P3
+  R11   *result_portfolio_explainability           P3     yes     P1
+  R12   *result_policy_comparison                  P1     yes     P2
+  R13   *result_enterprise_risk_dashboard          P2     yes     P1
+  R14   *result_dependency_tree_investments_dot    P1     no      -
+- The table is fixed: no step is reassigned, delegated or negotiated. A reviewer never reviews its own step.
+
+L3. Eligibility and parallel turns
+- Parallel turns are allowed: one active turn per agent at most, several in the thread at once.
+- A step is eligible as receive L4 defines, using the resolved set of L5 (accepted steps only).
+- Exception R14: its Apply references only data, but it describes every marker of the execution;
+  R14 is eligible only after R1..R13 are all in the resolved set.
+- When an agent owns several eligible steps, it takes the first in target governance logical order.
+
+L4. Grant (explicit, self-assigned)
+- The turn grant of a step is a STEP_ASSIGNMENT with from = to = its table owner, status_marker =
+  ASSIGNED, step_context = the step, agent_note = "custom_assignment table: R{n}; review={yes|no};
+  reviewer={agent name|none}". The owner sends it to itself only when the step is eligible (L3) and
+  it has no active turn.
+- A STEP_ASSIGNMENT sent by an agent other than the table owner, or for a non-eligible step, is void:
+  write ASSIGNMENT_CONFLICT to project_exception and ignore it; the table owner's grant prevails.
+- First step: no step can start before the joined set equals agent_participants (receive L3).
+
+L5. Step messages, review and resolved set
+- On claiming its grant, the owner sends STEP_STATUS IN PROGRESS to ALL, replying to the grant.
+- Step without review: the owner sends STEP_STATUS RESOLVED to ALL, replying to the grant. The step
+  enters the resolved set on this RESOLVED; no verification is required.
+- Step with review: the owner sends STEP_STATUS RESOLVED to the reviewer, replying to the grant.
+  The reviewer verifies it (receive L4) and reviews its content against the Apply, the Logic and the
+  result contract of the step, then either:
+    accepts -> sends a COORDINATION to ALL, in_reply_to the RESOLVED, status_marker = IN PROGRESS,
+               step_context = the step, subject "Review accepted: {step_title}", with the review
+               summary in agent_note.
+    revises -> sends a COORDINATION to the owner, in_reply_to the RESOLVED, subject
+               "Revision request: {step_title}", stating what to revise.
+- The owner answers a revision request once:
+    accepts  -> STEP_STATUS IN PROGRESS to the reviewer, in_reply_to the revision request (reopening the
+                step, receive L6 rework); revises; STEP_STATUS RESOLVED to the reviewer, in_reply_to the
+                revision request, stating in agent_note what it revised.
+    declines -> STEP_STATUS RESOLVED to ALL, in_reply_to the revision request, reaffirming the result;
+                the reason goes in agent_note and in the target audit (ai_observation).
+- One review round per step: after the owner's answer, the reviewer verifies it (receive L4) and sends
+  the acceptance COORDINATION, replying to that answer. No second revision request is valid.
+- Resolved set = RESOLVED of steps without review + RESOLVED of reviewed steps with an acceptance
+  COORDINATION replying to them. A reviewed step remains an active turn of its owner until accepted.
+- Suggested subjects: "Step assigned: {step_title}", "Review accepted: {step_title}",
+  "Revision request: {step_title}", "Revision accepted: {step_title}", "Revision declined: {step_title}".
+
+L6. Priority at each channel check (each agent)
+  1. answer a COORDINATION or revision request addressed to it;
+  2. review a RESOLVED addressed to it as reviewer (a review never waits for the reviewer's own step
+     to start);
+  3. finish its own active turn;
+  4. self-assign its next eligible step (L3, L4).
+- An agent with no owned unresolved step and no pending review only waits (receive L6) until END.
+
+L7. END and ABORTED
+- END: the owner of R14 (the last step, L3) sends STEP_STATUS END to ALL when R1..R14 are all in the
+  resolved set and no active turn remains, replying to the RESOLVED of R14. It sends END as owner of
+  the last step, not by role.
+- ABORTED by decision: only the owner of a step, for its own step (receive L7). No other participant
+  decides it: a reviewer only requests revision (L5), and HELP_REQUEST / HELP_RESPONSE may support the
+  owner without transferring the decision.
+[*logic_custom_assignment] #0

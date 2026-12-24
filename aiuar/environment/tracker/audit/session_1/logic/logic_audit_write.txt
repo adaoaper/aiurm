@@ -1,0 +1,6 @@
+L1. Audit write policy
+- For each completed Result step, receive one event from the origin project according to *data_audit_event.
+- Append one audit artifact with the event fields at the top level. Preserve existing records.
+- For the output session and the record marker, derive {origin_session_result_output} from the session name in
+  origin_aiuar_result_output (e.g. session_2); {step_marker} = step_marker without the leading *.
+[*logic_audit_write] #0

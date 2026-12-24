@@ -1,0 +1,45 @@
+L1. Roles
+- coordination_mode = peer_review. Every participant has agent_role = executor.
+- The initiator is the first agent of agent_participants.
+
+L2. Ownership and reviewer choice
+- Steps follow target governance logical order, one at a time (the next step is always the first
+  unresolved Result block).
+- Owner of the first step = the initiator. It starts the first step once the joined set equals
+  agent_participants.
+- On starting its step, the owner sends STEP_STATUS IN PROGRESS to ALL, then resolves the step.
+  in_reply_to = the accepted RESOLVED that granted the turn; null for the first step.
+- After resolving its step, the owner chooses another participant to review the result and to own
+  the next step after acceptance, and sends STEP_STATUS RESOLVED to it, replying to its turn grant.
+- Without a reason for another choice, it follows the cyclic order of agent_participants (the
+  participant that follows the owner). When it chooses outside this order, agent_note states the reason.
+
+L3. Review
+- The reviewer verifies the RESOLVED (receive L4) and reviews its content against the Apply, the Logic
+  and the result contract of the step.
+- The reviewer accepts by starting the next step (L4), or sends a COORDINATION revision request to the
+  owner, in_reply_to the RESOLVED, stating what to revise.
+- The owner answers the revision request in one of two ways:
+    accepts  -> sends STEP_STATUS IN PROGRESS to the reviewer, in_reply_to the revision request,
+                reopening the step; revises the result; then sends STEP_STATUS RESOLVED to the
+                reviewer, in_reply_to the revision request, stating in agent_note what it accepted and
+                revised.
+    declines -> sends STEP_STATUS RESOLVED to ALL, in_reply_to the revision request, reaffirming the
+                result and stating in agent_note why it declined. It records the revision request and
+                its reason for declining in the target audit (ai_observation).
+- One review round per step: the owner's answer closes the review, and the reviewer accepts it by
+  starting the next step (L4).
+- Resolved set = accepted STEP_STATUS RESOLVED messages.
+- Suggested subjects: "Revision request: {step_title}", "Revision accepted: {step_title}",
+  "Revision declined: {step_title}".
+
+L4. Acceptance, handoff and END
+- The reviewer accepts by starting the next step: the accepted RESOLVED (the first one, or the owner's
+  answer to the revision request) is its turn grant.
+- When no unresolved step remains, the reviewer accepts by sending END to ALL, replying to the
+  accepted RESOLVED.
+- After the reviewer starts the next step, the RESOLVED step is final.
+
+L5. ABORTED by decision
+- The owner decides and sends ABORTED (receive L7), stating the reason in agent_note.
+[*logic_coordination_peer_review] #0

@@ -1,0 +1,8 @@
+L1. Custom coordination logic
+- coordination_mode = custom_assignment. The coordination logic of the thread is
+  *logic_custom_assignment, in the logic source of the target (target_session_logic_source of
+  *data_communication_target), in place of a coordination logic of this project.
+- *logic_custom_assignment defines the assignment of the target steps (the agent of each step, whether
+  the step has review, and the reviewer of each reviewed step) and the other coordination behaviors
+  pertinent to the target.
+[*logic_coordination_custom_assignment] #0
